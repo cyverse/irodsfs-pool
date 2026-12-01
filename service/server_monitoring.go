@@ -77,6 +77,15 @@ th, td { border: 1px solid #333; padding: 6px 10px; text-align: left; }
 .clients-table th:nth-child(1) { width: 25%; }
 .clients-table th:nth-child(2) { width: 15%; }
 .clients-table th:nth-child(3) { width: 60%; }
+.staged-ops-table { table-layout: fixed; }
+.staged-ops-table th, .staged-ops-table td { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+.staged-ops-table th:nth-child(1) { width: 9%; }
+.staged-ops-table th:nth-child(2) { width: 45%; }
+.staged-ops-table th:nth-child(3) { width: 8%; }
+.staged-ops-table th:nth-child(4) { width: 9%; }
+.staged-ops-table th:nth-child(5) { width: 7%; }
+.staged-ops-table th:nth-child(6) { width: 8%; }
+.staged-ops-table th:nth-child(7) { width: 14%; }
 .staged-files-table { table-layout: fixed; }
 .staged-files-table th, .staged-files-table td { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
 .staged-files-table th:nth-child(1) { width: 48%; }
@@ -107,6 +116,10 @@ tr.clickable:hover { background: #1a4a80; cursor: pointer; }
 .usage-table { table-layout: fixed; }
 .usage-table td { overflow-wrap: anywhere; }
 .usage-table col.usage-name { width: 12%; }
+.field-pairs-table { table-layout: fixed; }
+.field-pairs-table th, .field-pairs-table td { overflow-wrap: anywhere; }
+.field-pairs-table col.field-name { width: 16.667%; }
+.field-pairs-table col.field-value { width: 33.333%; }
 .session-info-table { table-layout: fixed; }
 .session-info-table col { width: 8.333%; }
 .session-info-table th, .session-info-table td { overflow-wrap: anywhere; }
@@ -168,12 +181,19 @@ func (h *MonitoringHandler) serveMainPage(w http.ResponseWriter) {
 	fmt.Fprint(w, `</body></html>`)
 }
 
+// fieldPairsTableStart opens a table of two fields a row, each a name and its
+// value. Every such table on the monitor pages starts with it, so that their
+// columns have the proportions of the Host and User row of a session's details
+// - a sixth of the width for a name, a third for its value - instead of each
+// table sizing its columns to its own content.
+const fieldPairsTableStart = `<table class="field-pairs-table"><colgroup><col class="field-name"><col class="field-value"><col class="field-name"><col class="field-value"></colgroup>`
+
 func (h *MonitoringHandler) renderServerInfo(w http.ResponseWriter) {
 	version := commons.GetVersion()
 	uptime := time.Since(h.startTime).Truncate(time.Second)
 
 	fmt.Fprint(w, `<h1>iRODS FS Pool Server Monitor</h1>`)
-	fmt.Fprint(w, `<table>`)
+	fmt.Fprint(w, fieldPairsTableStart)
 	fmt.Fprintf(w, `<tr><th>Version</th><td>%s</td><th>Git Commit</th><td>%s</td></tr>`, version.ServiceVersion, version.GitCommit)
 	fmt.Fprintf(w, `<tr><th>Started</th><td>%s (up %s)</td><th>Build Date</th><td>%s</td></tr>`, h.startTime.Format("2006-01-02 15:04:05 MST"), formatUptime(uptime), version.BuildDate)
 	fmt.Fprintf(w, `<tr><th>Data Root</th><td>%s</td><th>Staging Path</th><td>%s</td></tr>`, html.EscapeString(h.config.DataRootPath), html.EscapeString(h.getStagingPath()))
@@ -432,7 +452,7 @@ func (h *MonitoringHandler) renderOneFailedSessionDetail(w http.ResponseWriter, 
 	fmt.Fprint(w, `</div></div>`)
 	fmt.Fprintf(w, `<div id="action-result-%s" style="margin-top:10px"></div>`, escape(session.ID))
 
-	fmt.Fprint(w, `<table>`)
+	fmt.Fprint(w, fieldPairsTableStart)
 	fmt.Fprintf(w, `<tr><th>ID</th><td>%s</td><th>Last Access</th><td>%s</td></tr>`, escape(session.ID), session.LastAccessTime.Format("2006-01-02 15:04:05 MST"))
 	fmt.Fprintf(w, `<tr><th>Host</th><td>%s:%d</td><th>User</th><td>%s</td></tr>`, escape(account.Host), account.Port, escape(formatIRODSUser(account.ClientUser, account.ClientZone)))
 	fmt.Fprintf(w, `<tr><th>Status</th><td><span class="badge">%s</span></td><th>Account Key</th><td>%s</td></tr>`, escape(string(session.Status)), escape(session.AccountKey))
@@ -442,7 +462,7 @@ func (h *MonitoringHandler) renderOneFailedSessionDetail(w http.ResponseWriter, 
 	fmt.Fprint(w, `</table>`)
 
 	if ssl := account.SSLConfiguration; ssl != nil {
-		fmt.Fprint(w, `<h2>SSL Configuration</h2><table>`)
+		fmt.Fprint(w, `<h2>SSL Configuration</h2>`+fieldPairsTableStart)
 		fmt.Fprintf(w, `<tr><th>CA Certificate File</th><td>%s</td><th>CA Certificate Path</th><td>%s</td></tr>`, escape(ssl.CACertificateFile), escape(ssl.CACertificatePath))
 		fmt.Fprintf(w, `<tr><th>Encryption</th><td>%s, key %d, salt %d, rounds %d</td><th>Verify Server</th><td>%s</td></tr>`, escape(ssl.EncryptionAlgorithm), ssl.EncryptionKeySize, ssl.EncryptionSaltSize, ssl.EncryptionNumHashRounds, escape(ssl.VerifyServer))
 		fmt.Fprintf(w, `<tr><th>DH Params File</th><td>%s</td><th>Server Name</th><td>%s</td></tr>`, escape(ssl.DHParamsFile), escape(ssl.ServerName))
@@ -509,7 +529,7 @@ func (h *MonitoringHandler) renderStagedOperations(w http.ResponseWriter, sessio
 func renderStagedOperationsTable(w io.Writer, operations []StagedOperationInfo) {
 	escape := html.EscapeString
 
-	fmt.Fprint(w, `<table class="clients-table"><tr><th>Action</th><th>Path</th><th>State</th><th>Staged file</th><th>Failures</th><th>Depends on</th><th>Created</th></tr>`)
+	fmt.Fprint(w, `<table class="staged-ops-table"><tr><th>Action</th><th>Path</th><th>State</th><th>Staged file</th><th>Failures</th><th>Depends on</th><th>Created</th></tr>`)
 	for _, op := range operations {
 		path := escape(op.Path)
 		if op.OldPath != "" {
@@ -754,7 +774,7 @@ func (h *MonitoringHandler) renderMetrics(w http.ResponseWriter) {
 	total := h.poolServer.GetTotalMetrics()
 	m := &total
 
-	fmt.Fprint(w, `<table>`)
+	fmt.Fprint(w, fieldPairsTableStart)
 	fmt.Fprintf(w, `<tr><th>Bytes Sent</th><td>%s</td><th>Bytes Received</th><td>%s</td></tr>`, formatBytes(int64(m.BytesSent)), formatBytes(int64(m.BytesReceived)))
 	fmt.Fprintf(w, `<tr><th>Cache Hit / Miss</th><td colspan="3">%s</td></tr>`, renderHitMissBar(m.CacheHit, m.CacheMiss, formatCount))
 	fmt.Fprintf(w, `<tr><th>Cache Hit / Miss (bytes)</th><td colspan="3">%s</td></tr>`, renderHitMissBar(m.CacheHitBytes, m.CacheMissBytes, func(b uint64) string { return formatBytes(int64(b)) }))

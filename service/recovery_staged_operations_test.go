@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	irodsfs_common_stagingfs "github.com/cyverse/irodsfs-common/irods/stagingfs"
+	"github.com/cyverse/irodsfs-pool/commons"
 	"github.com/dgraph-io/badger/v3"
 )
 
@@ -166,6 +168,64 @@ func TestRenderStagedOperationsShowsFailureReasonEscaped(t *testing.T) {
 	for _, expected := range []string{"&lt;script&gt;alert(2)&lt;/script&gt;", "&lt;img src=x", `class="dirty"`, "directory"} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("operations table does not contain %q: %s", expected, body)
+		}
+	}
+}
+
+// The operations table has seven columns. It used the three-column client
+// table's widths, which gave the first three the whole width and squeezed
+// the rest, the creation time among them, out of sight.
+func TestRenderStagedOperationsTableHasItsOwnColumnWidths(t *testing.T) {
+	var buffer bytes.Buffer
+	renderStagedOperationsTable(&buffer, []StagedOperationInfo{{OperationID: "op-1", Action: "UPLOAD", State: "FAILED", Path: "/z/f"}})
+	if !strings.Contains(buffer.String(), `<table class="staged-ops-table">`) {
+		t.Fatalf("operations table does not use its own class: %s", buffer.String())
+	}
+	// a fixed layout gives a column with no width of its own none at all
+	recorder := httptest.NewRecorder()
+	(&MonitoringHandler{}).writeCommonCSS(recorder)
+	if !strings.Contains(recorder.Body.String(), ".staged-ops-table th:nth-child(7)") {
+		t.Fatal("the page style sets no width for the operations table's seventh column")
+	}
+}
+
+// Every table of two fields a row has the proportions of the Host and User row
+// of a session's details. Each used to size its columns to its own content, so
+// the fields of tables on the same page did not line up.
+func TestTablesOfFieldPairsShareColumnWidths(t *testing.T) {
+	handler := &MonitoringHandler{
+		poolServer: &PoolServer{sessionManager: &PoolSessionManager{}},
+		config:     commons.NewDefaultConfig(),
+	}
+
+	recorder := httptest.NewRecorder()
+	handler.renderOneFailedSessionDetail(recorder, FailedSessionInfo{
+		ID: "session-1",
+		IRODSAccount: RedactedIRODSAccount{
+			SSLConfiguration: &RedactedIRODSSSLConfig{CACertificateFile: "/etc/ssl/ca.pem"},
+		},
+	})
+	if count := strings.Count(recorder.Body.String(), fieldPairsTableStart); count != 2 {
+		t.Fatalf("found %d tables of field pairs, want the account and its SSL configuration: %s", count, recorder.Body.String())
+	}
+
+	recorder = httptest.NewRecorder()
+	handler.renderServerInfo(recorder)
+	handler.renderMetrics(recorder)
+	if count := strings.Count(recorder.Body.String(), fieldPairsTableStart); count != 2 {
+		t.Fatalf("found %d tables of field pairs, want the server information and the I/O metrics: %s", count, recorder.Body.String())
+	}
+
+	recorder = httptest.NewRecorder()
+	handler.writeCommonCSS(recorder)
+	// two of the twelve columns of a session's details for a name, four for its value
+	for _, rule := range []string{
+		".field-pairs-table { table-layout: fixed; }",
+		".field-pairs-table col.field-name { width: 16.667%; }",
+		".field-pairs-table col.field-value { width: 33.333%; }",
+	} {
+		if !strings.Contains(recorder.Body.String(), rule) {
+			t.Fatalf("the page style has no %q", rule)
 		}
 	}
 }

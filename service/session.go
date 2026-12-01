@@ -1079,6 +1079,12 @@ type PoolSession struct {
 	releasing   bool
 	releaseDone chan struct{}
 
+	// metricsCollected is set once the session's metrics are added to the
+	// server's accumulated metrics, right before its teardown. A releasing
+	// session is still uploading its staged data until then, and its metrics
+	// are counted live like any other session's.
+	metricsCollected bool
+
 	// tearingDown marks the point in a release where the session's resources
 	// start closing. Until then a release is only flushing staged data and the
 	// session still works, so a new login takes it over instead of waiting for

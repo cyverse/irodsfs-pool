@@ -193,8 +193,10 @@ func (server *PoolServer) GetTotalMetrics() AccumulatedMetrics {
 	sessions := server.sessionManager.GetAllSessions()
 	for _, session := range sessions {
 		session.mutex.RLock()
-		// Skip sessions that are being released — their metrics are already in accumulatedMetrics.
-		if session.releasing || session.fsClient == nil {
+		// A session whose metrics were collected is counted in
+		// accumulatedMetrics. A releasing session is not, until its teardown:
+		// the upload of its staged data runs before that, and has to show.
+		if session.metricsCollected || session.fsClient == nil {
 			session.mutex.RUnlock()
 			continue
 		}
@@ -288,7 +290,7 @@ func (server *PoolServer) CollectPrometheusMetrics() {
 	var openFileHandles, connectionsOpened, connectionsOccupied uint64
 	for _, session := range sessions {
 		session.mutex.RLock()
-		if session.releasing || session.fsClient == nil {
+		if session.metricsCollected || session.fsClient == nil {
 			session.mutex.RUnlock()
 			continue
 		}
@@ -309,17 +311,20 @@ func (server *PoolServer) CollectPrometheusMetrics() {
 }
 
 // CollectSessionMetrics captures a session's final metrics before it is released.
+// A session is collected once: a forced release of every session also reaches
+// the ones already on their way out, which collect themselves.
 func (server *PoolServer) CollectSessionMetrics(session *PoolSession) {
-	session.mutex.RLock()
-	defer session.mutex.RUnlock()
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
 
-	if session.fsClient == nil {
+	if session.metricsCollected || session.fsClient == nil {
 		return
 	}
 	metric := session.fsClient.GetMetrics()
 	if metric == nil {
 		return
 	}
+	session.metricsCollected = true
 
 	server.metricsMutex.Lock()
 	defer server.metricsMutex.Unlock()

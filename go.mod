@@ -5,8 +5,8 @@ go 1.25.0
 require (
 	github.com/cockroachdb/errors v1.12.0
 	github.com/cyverse/go-daemonizer v0.2.0
-	github.com/cyverse/go-irodsclient v0.21.8
-	github.com/cyverse/irodsfs-common v0.0.0-20261201152313-49e0b9d5471d
+	github.com/cyverse/go-irodsclient v0.21.9
+	github.com/cyverse/irodsfs-common v0.0.0-20261201155530-4eaf49c014b7
 	github.com/dgraph-io/badger/v3 v3.2103.5
 	github.com/patrickmn/go-cache v2.1.0+incompatible
 	github.com/prometheus/client_golang v1.22.0

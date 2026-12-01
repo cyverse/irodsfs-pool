@@ -250,31 +250,20 @@ func (manager *PoolSessionManager) loadFailedSessionStore() error {
 		return manager.removeFailedSessionStoreLocked()
 	}
 
-	changed := false
+	changedSessions := []FailedSessionInfo{}
 	for i := range sessions {
 		switch sessions[i].Status {
 		case "":
 			// Records written before lifecycle tracking represented release failures.
 			sessions[i].Status = FailedSessionStatusReleaseFailed
-			changed = true
+			changedSessions = append(changedSessions, sessions[i])
 		case FailedSessionStatusActive, FailedSessionStatusRecovering:
 			sessions[i].Status = FailedSessionStatusInterrupted
-			changed = true
+			changedSessions = append(changedSessions, sessions[i])
 		}
 	}
-	if changed {
-		if err := manager.failedSessionDB.Update(func(transaction *badger.Txn) error {
-			for _, session := range sessions {
-				data, err := json.Marshal(session)
-				if err != nil {
-					return err
-				}
-				if err := transaction.Set([]byte(failedSessionKeyPrefix+session.ID), data); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
+	if len(changedSessions) > 0 {
+		if err := manager.rewriteStoredSessionsLocked(changedSessions); err != nil {
 			_ = manager.failedSessionDB.Close()
 			manager.failedSessionDB = nil
 			return errors.Wrap(err, "failed to mark interrupted sessions")
@@ -283,6 +272,28 @@ func (manager *PoolSessionManager) loadFailedSessionStore() error {
 
 	manager.logger.Infof("Loaded %d pool session lifecycle records from %q", len(sessions), manager.failedSessionDBPath)
 	return nil
+}
+
+// rewriteStoredSessionsLocked writes many records at once. A single badger
+// transaction is capped at roughly 15% of the memtable size, so a store that
+// has piled up enough records fails with ErrTxnTooBig and the service cannot
+// start. A WriteBatch commits whenever that cap is reached and carries on, and
+// every record here is an independent status update that is safe to apply in
+// several commits.
+func (manager *PoolSessionManager) rewriteStoredSessionsLocked(sessions []FailedSessionInfo) error {
+	batch := manager.failedSessionDB.NewWriteBatch()
+	defer batch.Cancel()
+
+	for _, session := range sessions {
+		data, err := json.Marshal(session)
+		if err != nil {
+			return errors.Wrapf(err, "failed to marshal session %q", session.ID)
+		}
+		if err := batch.Set([]byte(failedSessionKeyPrefix+session.ID), data); err != nil {
+			return errors.Wrapf(err, "failed to write session %q", session.ID)
+		}
+	}
+	return batch.Flush()
 }
 
 func (manager *PoolSessionManager) openFailedSessionStoreLocked() error {

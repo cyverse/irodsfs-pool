@@ -2,9 +2,12 @@ package service
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -249,5 +252,72 @@ func TestCheckpointDoesNotRecreateRecordOfReleasedSession(t *testing.T) {
 
 	if err := manager.closeFailedSessionStore(); err != nil {
 		t.Fatalf("closeFailedSessionStore: %v", err)
+	}
+}
+
+// A single badger transaction holds roughly 10MB with the default options, so
+// marking a store with more lifecycle records than that as interrupted in one
+// transaction failed with ErrTxnTooBig and kept the service from starting.
+func TestLoadFailedSessionStoreMarksMoreRecordsThanOneTransactionHolds(t *testing.T) {
+	dataRootPath := t.TempDir()
+	manager := newFailedSessionStoreTestManager(dataRootPath)
+	manager.failedSessionMutex.Lock()
+	if err := manager.openFailedSessionStoreLocked(); err != nil {
+		manager.failedSessionMutex.Unlock()
+		t.Fatalf("openFailedSessionStoreLocked: %v", err)
+	}
+	manager.failedSessionMutex.Unlock()
+
+	const recordCount = 1500
+	padding := strings.Repeat("x", 8<<10)
+	seeded := make([]FailedSessionInfo, 0, recordCount)
+	for i := 0; i < recordCount; i++ {
+		seeded = append(seeded, FailedSessionInfo{
+			ID:     fmt.Sprintf("session-%05d", i),
+			Status: FailedSessionStatusActive,
+			Connections: []FailedSessionConnectionInfo{
+				{ConnectionID: "connection", Application: "irodsfs", Description: padding},
+			},
+		})
+	}
+	// The records alone exceed what one transaction can carry.
+	var totalSize int
+	for _, session := range seeded {
+		data, err := json.Marshal(session)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		totalSize += len(data)
+	}
+	if totalSize < 12<<20 {
+		t.Fatalf("seeded records are only %d bytes, too small to exceed one transaction", totalSize)
+	}
+	manager.failedSessionMutex.Lock()
+	err := manager.rewriteStoredSessionsLocked(seeded)
+	manager.failedSessionMutex.Unlock()
+	if err != nil {
+		t.Fatalf("seed records: %v", err)
+	}
+	if err := manager.closeFailedSessionStore(); err != nil {
+		t.Fatalf("closeFailedSessionStore: %v", err)
+	}
+
+	restarted := newFailedSessionStoreTestManager(dataRootPath)
+	if err := restarted.loadFailedSessionStore(); err != nil {
+		t.Fatalf("loadFailedSessionStore: %v", err)
+	}
+	defer restarted.closeFailedSessionStore()
+
+	visible, err := restarted.GetFailedSessions()
+	if err != nil {
+		t.Fatalf("GetFailedSessions: %v", err)
+	}
+	if len(visible) != recordCount {
+		t.Fatalf("expected %d interrupted sessions, got %d", recordCount, len(visible))
+	}
+	for _, session := range visible {
+		if session.Status != FailedSessionStatusInterrupted {
+			t.Fatalf("session %q has status %q, want %q", session.ID, session.Status, FailedSessionStatusInterrupted)
+		}
 	}
 }

@@ -11,7 +11,7 @@ const (
 	MaxDataMemCacheSizeDefault                   int64         = 100 * 1024 * 1024 * 1024 // 100gb
 	MaxDataMemCacheBufferItemsDefault            int64         = 512
 	DataMemCacheTTLDefault                       time.Duration = 12 * time.Hour
-	MaxIOConnectionPerSessionDefault             int           = 30
+	MaxIOConnectionPerSessionDefault             int           = 20
 	StartNewTransactionDefault                   bool          = false
 	MaxMetadataCacheEntriesPerSessionDefault     int64         = 1000000
 	MaxMetadataCacheSizePerSessionDefault        int64         = 10 * 1024 * 1024 // 10mb

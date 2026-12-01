@@ -113,13 +113,13 @@ tr.clickable:hover { background: #1a4a80; cursor: pointer; }
 .bar-used { background:#0af; height:100%; }
 .bar-free { background:#555; height:100%; }
 .bar-text { position:absolute; top:0; left:8px; line-height:20px; font-size:12px; color:#fff; }
-.usage-table { table-layout: fixed; }
-.usage-table td { overflow-wrap: anywhere; }
-.usage-table col.usage-name { width: 12%; }
 .field-pairs-table { table-layout: fixed; }
 .field-pairs-table th, .field-pairs-table td { overflow-wrap: anywhere; }
 .field-pairs-table col.field-name { width: 16.667%; }
 .field-pairs-table col.field-value { width: 33.333%; }
+.field-table { table-layout: fixed; }
+.field-table th, .field-table td { overflow-wrap: anywhere; }
+.field-table col.field-name { width: 16.667%; }
 .session-info-table { table-layout: fixed; }
 .session-info-table col { width: 8.333%; }
 .session-info-table th, .session-info-table td { overflow-wrap: anywhere; }
@@ -188,6 +188,10 @@ func (h *MonitoringHandler) serveMainPage(w http.ResponseWriter) {
 // table sizing its columns to its own content.
 const fieldPairsTableStart = `<table class="field-pairs-table"><colgroup><col class="field-name"><col class="field-value"><col class="field-name"><col class="field-value"></colgroup>`
 
+// fieldTableStart opens a table of one field a row, its name in the column of
+// the same width as in a table of field pairs, and its value in the rest.
+const fieldTableStart = `<table class="field-table"><colgroup><col class="field-name"><col></colgroup>`
+
 func (h *MonitoringHandler) renderServerInfo(w http.ResponseWriter) {
 	version := commons.GetVersion()
 	uptime := time.Since(h.startTime).Truncate(time.Second)
@@ -226,7 +230,7 @@ func (h *MonitoringHandler) renderCacheInfo(w http.ResponseWriter) {
 		cacheFree = cacheMax - cacheUsed
 	}
 
-	fmt.Fprint(w, `<table class="usage-table"><colgroup><col class="usage-name"><col></colgroup>`)
+	fmt.Fprint(w, fieldTableStart)
 	fmt.Fprintf(w, `<tr><th>Cache Usage</th><td>%s</td></tr>`, renderUsageBar(cacheUsed, cacheMax, fmt.Sprintf("%s free, %d entries", formatBytes(cacheFree), cacheCount)))
 	fmt.Fprintf(w, `<tr><th>RAM Usage</th><td>%s</td></tr>`, renderUsageBar(int64(sysTotal)-int64(sysAvail), int64(sysTotal), fmt.Sprintf("%s available", formatBytes(int64(sysAvail)))))
 	if isMemoryInsufficient(sysAvail, cacheUsed, cacheMax) {
@@ -275,7 +279,7 @@ func (h *MonitoringHandler) renderStagingInfo(w http.ResponseWriter) {
 		stagingFree = stagingMax - totalStagedSize
 	}
 
-	fmt.Fprint(w, `<table class="usage-table"><colgroup><col class="usage-name"><col></colgroup>`)
+	fmt.Fprint(w, fieldTableStart)
 	fmt.Fprintf(w, `<tr><th>Staging Usage</th><td>%s</td></tr>`, renderUsageBar(totalStagedSize, stagingMax, fmt.Sprintf("%s free, %d files", formatBytes(stagingFree), totalStagedFiles)))
 	fmt.Fprintf(w, `<tr><th>Disk Usage</th><td>%s</td></tr>`, renderUsageBar(int64(diskTotal)-int64(diskFree), int64(diskTotal), fmt.Sprintf("%s free", formatBytes(int64(diskFree)))))
 	if isDiskSpaceInsufficient(diskFree, totalStagedSize, stagingMax) {
@@ -843,7 +847,7 @@ func (h *MonitoringHandler) serveErrorDetailPage(w http.ResponseWriter, errorID 
 func renderErrorDetail(w io.Writer, group ErrorGroup) {
 	escape := html.EscapeString
 	fmt.Fprint(w, `<div class="detail-header"><div><a class="back-link" href="/monitor">&larr; Back</a><h1>Error</h1></div></div>`)
-	fmt.Fprint(w, `<table>`)
+	fmt.Fprint(w, fieldTableStart)
 	fmt.Fprintf(w, `<tr><th>Operation</th><td>%s</td></tr>`, escape(group.Operation))
 	fmt.Fprintf(w, `<tr><th>Message</th><td>%s</td></tr>`, escape(group.Message))
 	fmt.Fprintf(w, `<tr><th>Count</th><td>%d</td></tr>`, group.Count)
@@ -851,7 +855,7 @@ func renderErrorDetail(w io.Writer, group ErrorGroup) {
 	fmt.Fprintf(w, `<tr><th>Last Seen</th><td>%s</td></tr>`, group.LastSeen.Format("2006-01-02 15:04:05.000 MST"))
 	fmt.Fprintf(w, `<tr><th>Users</th><td>%s</td></tr>`, escape(formatErrorGroupUsers(group)))
 	fmt.Fprint(w, `</table>`)
-	fmt.Fprint(w, `<h2>Latest Occurrence</h2><table>`)
+	fmt.Fprint(w, `<h2>Latest Occurrence</h2>`+fieldTableStart)
 	fmt.Fprintf(w, `<tr><th>Session</th><td>%s</td></tr>`, escape(group.SessionID))
 	fmt.Fprintf(w, `<tr><th>User</th><td>%s</td></tr>`, escape(group.User))
 	fmt.Fprintf(w, `<tr><th>Path</th><td>%s</td></tr>`, escape(group.Path))

@@ -232,6 +232,16 @@ func TestMonitoringListsErrorsWithTheirStackTrace(t *testing.T) {
 	if strings.Contains(detail, "/tempZone/<script>") || strings.Contains(detail, "failed <b>") {
 		t.Fatal("error page content was not escaped")
 	}
+	// the error and its latest occurrence give a name the width it has in
+	// every other table, instead of each sizing its columns to its content
+	if count := strings.Count(detail, fieldTableStart); count != 2 {
+		t.Fatalf("error page has %d tables of fields with fixed widths, want the error and its latest occurrence", count)
+	}
+	for _, rule := range []string{".field-table { table-layout: fixed; }", ".field-table col.field-name { width: 16.667%; }"} {
+		if !strings.Contains(detail, rule) {
+			t.Fatalf("error page style has no %q", rule)
+		}
+	}
 
 	for _, missing := range []string{"/monitor/error/2", "/monitor/error/abc", "/monitor/error/"} {
 		if code, _ := get(missing); code != http.StatusNotFound {
@@ -318,5 +328,17 @@ func TestSessionManagerErrorsReachTheMonitoringPage(t *testing.T) {
 	groups, total := server.GetErrors()
 	if total != 1 || groups[0].Operation != "Session Release" || groups[0].SessionID != "session-1" {
 		t.Fatalf("recorded %d errors: %#v", total, groups)
+	}
+}
+
+// The usage bars of the main page give a name the width it has in every other
+// table of fields.
+func TestMonitoringUsageTablesShareFieldNameWidth(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	handler := &MonitoringHandler{poolServer: &PoolServer{sessionManager: &PoolSessionManager{}}, config: commons.NewDefaultConfig()}
+	handler.renderCacheInfo(recorder)
+	handler.renderStagingInfo(recorder)
+	if count := strings.Count(recorder.Body.String(), fieldTableStart); count != 2 {
+		t.Fatalf("found %d usage tables with the shared field name width, want 2: %s", count, recorder.Body.String())
 	}
 }

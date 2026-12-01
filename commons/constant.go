@@ -12,6 +12,7 @@ const (
 	MaxDataMemCacheBufferItemsDefault            int64         = 512
 	DataMemCacheTTLDefault                       time.Duration = 12 * time.Hour
 	MaxIOConnectionPerSessionDefault             int           = 20
+	MaxSyncConnectionPerSessionDefault           int           = 10
 	StartNewTransactionDefault                   bool          = false
 	MaxMetadataCacheEntriesPerSessionDefault     int64         = 1000000
 	MaxMetadataCacheSizePerSessionDefault        int64         = 10 * 1024 * 1024 // 10mb

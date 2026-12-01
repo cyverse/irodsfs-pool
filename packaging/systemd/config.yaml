@@ -16,6 +16,7 @@ max_data_mem_cache_size: 107374182400  # 100GB
 max_data_mem_cache_buffer_items: 512
 data_mem_cache_ttl: 6h
 max_io_connection_per_session: 10
+max_sync_connection_per_session: 6
 start_new_transaction: false
 max_metadata_cache_entries_per_session: 1000000
 max_metadata_cache_size_per_session: 10485760  # 10MB

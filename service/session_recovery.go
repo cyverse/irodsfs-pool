@@ -265,6 +265,7 @@ func (manager *PoolSessionManager) doRecoverSession(sessionID string, info *Fail
 		PackedDirectories:  manager.config.packedDirectories,
 		Logger:             sessionLogger,
 		OnSyncError:        manager.newSyncErrorHandler(session),
+		MaxSyncConnections: manager.config.maxSyncConnectionPerSession,
 	}
 
 	fsClient, err := irodsfs_common_irods.NewIRODSFSClientBuffered(fs, manager.cacheManager, buffConfig)

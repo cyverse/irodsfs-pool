@@ -83,6 +83,7 @@ func NewPoolService(config *commons.Config) (*PoolService, error) {
 		maxDataMemCacheBufferItems:            config.MaxDataMemCacheBufferItems,
 		dataMemCacheTTL:                       time.Duration(config.DataMemCacheTTL),
 		maxIOConnectionPerSession:             config.MaxIOConnectionPerSession,
+		maxSyncConnectionPerSession:           config.GetMaxSyncConnectionPerSession(),
 		metadataCacheTimeoutSettings:          config.MetadataCacheTimeoutSettings,
 		startNewTransaction:                   config.StartNewTransaction,
 		maxMetadataCacheEntriesPerSession:     config.MaxMetadataCacheEntriesPerSession,

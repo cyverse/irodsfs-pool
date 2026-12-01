@@ -250,3 +250,28 @@ func TestNewConfigFromBytesReturnsTheParsedConfig(t *testing.T) {
 		assert.Equal(t, DataRootPathDefault, base.DataRootPath)
 	})
 }
+
+func TestMaxSyncConnectionPerSessionConfig(t *testing.T) {
+	config := NewDefaultConfig()
+	assert.Equal(t, MaxSyncConnectionPerSessionDefault, config.MaxSyncConnectionPerSession)
+	assert.Equal(t, 10, config.GetMaxSyncConnectionPerSession())
+
+	parsed, err := NewConfigFromYAML(NewDefaultConfig(), []byte("max_sync_connection_per_session: 6\n"))
+	require.NoError(t, err)
+	assert.Equal(t, 6, parsed.GetMaxSyncConnectionPerSession())
+
+	// the uploads take their connections from the session's I/O connections
+	parsed, err = NewConfigFromYAML(NewDefaultConfig(), []byte("max_io_connection_per_session: 4\nmax_sync_connection_per_session: 10\n"))
+	require.NoError(t, err)
+	assert.Equal(t, 4, parsed.GetMaxSyncConnectionPerSession())
+}
+
+func TestValidateRejectsNonPositiveMaxSyncConnectionPerSession(t *testing.T) {
+	config := newValidatableConfig(t)
+	require.NoError(t, config.Validate())
+
+	config.MaxSyncConnectionPerSession = 0
+	err := config.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "max_sync_connection_per_session")
+}

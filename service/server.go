@@ -30,6 +30,7 @@ type PoolServerConfig struct {
 	maxDataMemCacheBufferItems            int64
 	dataMemCacheTTL                       time.Duration
 	maxIOConnectionPerSession             int
+	maxSyncConnectionPerSession           int
 	metadataCacheTimeoutSettings          []irodsclient_fs.MetadataCacheTimeoutSetting
 	startNewTransaction                   bool
 	maxMetadataCacheEntriesPerSession     int64

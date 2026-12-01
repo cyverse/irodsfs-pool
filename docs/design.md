@@ -167,7 +167,8 @@ Key server-side parameters (see `commons/config.go`):
 | `data_block_size` | 4MB | Block size for caching and streaming |
 | `max_data_mem_cache_size` | 100GB | Total memory cache capacity |
 | `data_mem_cache_ttl` | 12h | Cache entry time-to-live |
-| `max_io_connection_per_session` | 30 | Max iRODS connections per session |
+| `max_io_connection_per_session` | 20 | Max iRODS connections per session |
+| `max_sync_connection_per_session` | 10 | Max iRODS connections a session uses at once to upload staged data, out of its I/O connections |
 | `session_timeout` | 10min | Idle session timeout |
 | `staging_data_grace_period` | 10s | Delay before syncing staged writes to iRODS |
 | `management_service_endpoint` | `http://0.0.0.0:12021` | HTTP endpoint for /monitor, /metrics, and /api; `http://` is optional (empty to disable) |

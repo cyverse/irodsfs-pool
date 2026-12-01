@@ -56,6 +56,7 @@ defaults.
 | `max_data_mem_cache_buffer_items` | `512` | Maximum number of buffered memory-cache items |
 | `data_mem_cache_ttl` | `6h` | In-memory cache entry lifetime |
 | `max_io_connection_per_session` | `10` | Maximum number of iRODS I/O connections per session |
+| `max_sync_connection_per_session` | `6` | Maximum number of those connections used at once to upload staged data; capped at `max_io_connection_per_session` |
 | `start_new_transaction` | `false` | Start each new session with a new transaction |
 | `max_metadata_cache_entries_per_session` | `1000000` | Maximum metadata-cache entries per session |
 | `max_metadata_cache_size_per_session` | `10485760` (10 MiB) | Maximum metadata-cache size per session |

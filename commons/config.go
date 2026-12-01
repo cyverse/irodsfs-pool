@@ -86,6 +86,7 @@ type Config struct {
 	MaxDataMemCacheBufferItems            int64                                        `yaml:"max_data_mem_cache_buffer_items,omitempty" json:"max_data_mem_cache_buffer_items,omitempty"`
 	DataMemCacheTTL                       irodsclient_types.Duration                   `yaml:"data_mem_cache_ttl,omitempty" json:"data_mem_cache_ttl,omitempty"`
 	MaxIOConnectionPerSession             int                                          `yaml:"max_io_connection_per_session,omitempty" json:"max_io_connection_per_session,omitempty"`
+	MaxSyncConnectionPerSession           int                                          `yaml:"max_sync_connection_per_session,omitempty" json:"max_sync_connection_per_session,omitempty"`
 	MetadataCacheTimeoutSettings          []irodsclient_fs.MetadataCacheTimeoutSetting `yaml:"metadata_cache_timeout_settings,omitempty" json:"metadata_cache_timeout_settings,omitempty"`
 	StartNewTransaction                   bool                                         `yaml:"start_new_transaction,omitempty" json:"start_new_transaction,omitempty"`
 	MaxMetadataCacheEntriesPerSession     int64                                        `yaml:"max_metadata_cache_entries_per_session,omitempty" json:"max_metadata_cache_entries_per_session,omitempty"`
@@ -123,6 +124,7 @@ func NewDefaultConfig() *Config {
 		MaxDataMemCacheBufferItems:            MaxDataMemCacheBufferItemsDefault,
 		DataMemCacheTTL:                       irodsclient_types.Duration(DataMemCacheTTLDefault),
 		MaxIOConnectionPerSession:             MaxIOConnectionPerSessionDefault,
+		MaxSyncConnectionPerSession:           MaxSyncConnectionPerSessionDefault,
 		MetadataCacheTimeoutSettings:          []irodsclient_fs.MetadataCacheTimeoutSetting{},
 		StartNewTransaction:                   StartNewTransactionDefault,
 		MaxMetadataCacheEntriesPerSession:     MaxMetadataCacheEntriesPerSessionDefault,
@@ -467,6 +469,17 @@ func (config *Config) makeUnixSocketDir(endpoint string) error {
 	return nil
 }
 
+// GetMaxSyncConnectionPerSession returns how many iRODS connections the
+// upload of a session's staged data uses at once. The uploads take their
+// connections from the session's I/O connections, so they never use more than
+// max_io_connection_per_session, whatever max_sync_connection_per_session says.
+func (config *Config) GetMaxSyncConnectionPerSession() int {
+	if config.MaxIOConnectionPerSession > 0 && config.MaxSyncConnectionPerSession > config.MaxIOConnectionPerSession {
+		return config.MaxIOConnectionPerSession
+	}
+	return config.MaxSyncConnectionPerSession
+}
+
 // Validate validates configuration
 func (config *Config) Validate() error {
 	_, _, err := ParsePoolServiceEndpoint(config.GetServiceEndpoint())
@@ -503,6 +516,10 @@ func (config *Config) Validate() error {
 
 	if config.LogMaxBackups < 0 {
 		return errors.New("log_max_backups must be non-negative")
+	}
+
+	if config.MaxSyncConnectionPerSession <= 0 {
+		return errors.New("max_sync_connection_per_session must be positive")
 	}
 
 	if _, err := config.GetRecoveryEncryptionKey(); err != nil {

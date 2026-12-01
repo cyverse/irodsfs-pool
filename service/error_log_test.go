@@ -342,3 +342,16 @@ func TestMonitoringUsageTablesShareFieldNameWidth(t *testing.T) {
 		t.Fatalf("found %d usage tables with the shared field name width, want 2: %s", count, recorder.Body.String())
 	}
 }
+
+// The staged size of a session is what is not yet in iRODS, so it shrinks as
+// an upload goes. Files kept as a read cache after their upload stay on disk,
+// and the size on disk is shown under it when it is larger.
+func TestFormatStagedSizeShowsSizeOnDiskWhenLarger(t *testing.T) {
+	if got := formatStagedSize(2048, 2048); got != formatBytes(2048) {
+		t.Fatalf("formatStagedSize(2048, 2048) = %q, want only the pending size", got)
+	}
+	got := formatStagedSize(1024, 1024*1024)
+	if !strings.HasPrefix(got, formatBytes(1024)+"<br>") || !strings.Contains(got, formatBytes(1024*1024)+" on disk") {
+		t.Fatalf("formatStagedSize(1024, 1048576) = %q, want the pending size, and the size on disk under it", got)
+	}
+}

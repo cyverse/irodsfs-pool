@@ -315,14 +315,15 @@ func (h *MonitoringHandler) renderSessions(w http.ResponseWriter) {
 
 		var irodsConns int
 		var stagedFiles int
-		var stagedSize int64
+		var stagedSize, stagedSizeOnDisk int64
 		var packedDirectories int
 		if session.fsClient != nil {
 			irodsConns = session.fsClient.GetOpenConnections()
 			if bufferedClient, ok := session.fsClient.(*irodsfs_common_irods.IRODSFSClientBuffered); ok {
 				if stagingFS := bufferedClient.GetStagingFS(); stagingFS != nil {
 					stagedFiles = len(stagingFS.GetAll())
-					stagedSize = stagingFS.GetCurrentDataSize()
+					stagedSize = stagingFS.GetPendingDataSize()
+					stagedSizeOnDisk = stagingFS.GetCurrentDataSize()
 				}
 				if packedFS := bufferedClient.GetPackedFS(); packedFS != nil {
 					packedDirectories = len(packedFS.Statuses())
@@ -366,7 +367,7 @@ func (h *MonitoringHandler) renderSessions(w http.ResponseWriter) {
 		fmt.Fprintf(w, `<tr class="clickable" onclick="location.href='/monitor/session/%s'"><td title="%s">%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%d</td><td>%s</td><td>%d</td><td>%d</td><td>%d</td></tr>`,
 			template.JSEscapeString(session.id), html.EscapeString(session.id), html.EscapeString(displayID),
 			html.EscapeString(formatIRODSUser(account.ClientUser, account.ClientZone)), html.EscapeString(hostInfo),
-			formatOperationTime(lastOperation, "15:04:05"), clientsCell, stagedFiles, formatBytes(stagedSize), packedDirectories, handleCount, irodsConns)
+			formatOperationTime(lastOperation, "15:04:05"), clientsCell, stagedFiles, formatStagedSize(stagedSize, stagedSizeOnDisk), packedDirectories, handleCount, irodsConns)
 	}
 	fmt.Fprint(w, `</table>`)
 	fmt.Fprint(w, `<p class="info">Click a row to see staged files, sync status, and open file handles.</p>`)
@@ -580,11 +581,12 @@ func (h *MonitoringHandler) renderOneSessionDetail(w http.ResponseWriter, sessio
 	sort.Slice(handleEntries, func(i, j int) bool { return handleEntries[i].path < handleEntries[j].path })
 
 	var stagingEntries []stagedFileEntry
-	var stagedSize int64
+	var stagedSize, stagedSizeOnDisk int64
 	if session.fsClient != nil {
 		if bufferedClient, ok := session.fsClient.(*irodsfs_common_irods.IRODSFSClientBuffered); ok {
 			if stagingFS := bufferedClient.GetStagingFS(); stagingFS != nil {
-				stagedSize = stagingFS.GetCurrentDataSize()
+				stagedSize = stagingFS.GetPendingDataSize()
+				stagedSizeOnDisk = stagingFS.GetCurrentDataSize()
 				for _, meta := range stagingFS.GetAll() {
 					stagingEntries = append(stagingEntries, stagedFileEntry{
 						path:      meta.Path,
@@ -655,6 +657,9 @@ func (h *MonitoringHandler) renderOneSessionDetail(w http.ResponseWriter, sessio
 
 	// Staged Files (scrollable)
 	fmt.Fprintf(w, `<h2>Staged Files (%d, %s)</h2>`, len(stagingEntries), formatBytes(stagedSize))
+	if stagedSizeOnDisk > stagedSize {
+		fmt.Fprintf(w, `<p class="info">%s on disk, with the files kept as a read cache after their upload</p>`, formatBytes(stagedSizeOnDisk))
+	}
 	if len(stagingEntries) > 0 {
 		fmt.Fprint(w, `<div class="scroll-section">`)
 		renderStagedFilesTable(w, stagingEntries)
@@ -861,6 +866,18 @@ func renderErrorDetail(w io.Writer, group ErrorGroup) {
 	fmt.Fprintf(w, `<tr><th>Path</th><td>%s</td></tr>`, escape(group.Path))
 	fmt.Fprint(w, `</table>`)
 	fmt.Fprintf(w, `<h2>Stack Trace</h2><pre class="stack-trace">%s</pre>`, escape(group.Detail))
+}
+
+// formatStagedSize renders the staged data of a session not yet in iRODS. The
+// staging area also keeps uploaded files as a read cache, so it can hold more
+// on disk; that is shown under it, since the pending size alone shrinks as an
+// upload goes.
+func formatStagedSize(pending int64, onDisk int64) string {
+	if onDisk <= pending {
+		return formatBytes(pending)
+	}
+	return fmt.Sprintf(`%s<br><span class="info" style="font-size:11px" title="staged data on disk, with the files kept as a read cache after their upload">%s on disk</span>`,
+		formatBytes(pending), formatBytes(onDisk))
 }
 
 // renderWarningRow renders a warning as a row of a usage table, the message

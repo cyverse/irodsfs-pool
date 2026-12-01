@@ -49,6 +49,9 @@ func (h *MonitoringHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		sessionID := strings.TrimPrefix(path, "/monitor/recovery-session/")
 		h.serveFailedSessionDetailPage(w, sessionID)
 		return
+	case strings.HasPrefix(path, "/monitor/error/"):
+		h.serveErrorDetailPage(w, strings.TrimPrefix(path, "/monitor/error/"))
+		return
 	}
 	h.serveMainPage(w)
 }
@@ -133,10 +136,6 @@ tr.clickable:hover { background: #1a4a80; cursor: pointer; }
 .errors-table th:nth-child(5) { width: 24%; }
 .errors-table th:nth-child(6) { width: 33%; }
 .stack-trace { white-space: pre-wrap; overflow-wrap: anywhere; background: #0b1530; border: 1px solid #333; padding: 10px; font-size: 12px; max-height: 60vh; overflow: auto; }
-#modal-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.75); z-index:100; overflow:auto; }
-#modal-box { background:#16213e; margin:40px auto; max-width:960px; padding:24px; border-radius:8px; position:relative; border:1px solid #333; }
-#modal-close { position:absolute; top:12px; right:14px; background:none; border:1px solid #555; color:#ccc; font-size:18px; cursor:pointer; padding:2px 10px; border-radius:4px; }
-#modal-close:hover { background:#333; }
 .scroll-section { max-height: 400px; overflow: auto; border: 1px solid #333; border-radius: 4px; margin-top: 4px; }
 .scroll-section table { margin-top: 0; }
 .detail-header { display: flex; justify-content: space-between; align-items: flex-start; }
@@ -165,25 +164,7 @@ func (h *MonitoringHandler) serveMainPage(w http.ResponseWriter) {
 	errorGroups, errorTotal := h.poolServer.GetErrors()
 	renderErrors(w, errorGroups, errorTotal)
 
-	// Modal for error details
-	fmt.Fprint(w, `<div id="modal-overlay"><div id="modal-box"><button id="modal-close" onclick="closeDetail()">✕</button><div id="modal-content"></div></div></div>`)
-	renderErrorDetails(w, errorGroups)
-
 	fmt.Fprintf(w, `<p class="info">Last refreshed: %s</p>`, time.Now().Format("2006-01-02 15:04:05"))
-	fmt.Fprint(w, `<script>
-function showDetail(id) {
-  var src = document.getElementById('detail-' + id);
-  if (!src) return;
-  document.getElementById('modal-content').innerHTML = src.innerHTML;
-  document.getElementById('modal-overlay').style.display = 'block';
-}
-function closeDetail() {
-  document.getElementById('modal-overlay').style.display = 'none';
-}
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') closeDetail();
-});
-</script>`)
 	fmt.Fprint(w, `</body></html>`)
 }
 
@@ -802,7 +783,7 @@ func renderErrors(w io.Writer, groups []ErrorGroup, total uint64) {
 		if len(message) > errorMessageDisplayLength {
 			message = strings.ToValidUTF8(message[:errorMessageDisplayLength], "") + "…"
 		}
-		fmt.Fprintf(w, `<tr class="clickable" onclick="showDetail('error-%d')"><td>%s</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td class="dirty">%s</td></tr>`,
+		fmt.Fprintf(w, `<tr class="clickable" onclick="location.href='/monitor/error/%d'"><td>%s</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td class="dirty">%s</td></tr>`,
 			group.ID, group.LastSeen.Format("2006-01-02 15:04:05"), group.Count, html.EscapeString(group.Operation),
 			html.EscapeString(formatErrorGroupUsers(group)), html.EscapeString(group.Path), html.EscapeString(message))
 	}
@@ -818,26 +799,44 @@ func formatErrorGroupUsers(group ErrorGroup) string {
 	return users
 }
 
-func renderErrorDetails(w io.Writer, groups []ErrorGroup) {
-	escape := html.EscapeString
-	for _, group := range groups {
-		fmt.Fprintf(w, `<div id="detail-error-%d" style="display:none">`, group.ID)
-		fmt.Fprint(w, `<h3>Error</h3><table>`)
-		fmt.Fprintf(w, `<tr><th>Operation</th><td>%s</td></tr>`, escape(group.Operation))
-		fmt.Fprintf(w, `<tr><th>Message</th><td>%s</td></tr>`, escape(group.Message))
-		fmt.Fprintf(w, `<tr><th>Count</th><td>%d</td></tr>`, group.Count)
-		fmt.Fprintf(w, `<tr><th>First Seen</th><td>%s</td></tr>`, group.FirstSeen.Format("2006-01-02 15:04:05.000 MST"))
-		fmt.Fprintf(w, `<tr><th>Last Seen</th><td>%s</td></tr>`, group.LastSeen.Format("2006-01-02 15:04:05.000 MST"))
-		fmt.Fprintf(w, `<tr><th>Users</th><td>%s</td></tr>`, escape(formatErrorGroupUsers(group)))
-		fmt.Fprint(w, `</table>`)
-		fmt.Fprint(w, `<h3>Latest Occurrence</h3><table>`)
-		fmt.Fprintf(w, `<tr><th>Session</th><td>%s</td></tr>`, escape(group.SessionID))
-		fmt.Fprintf(w, `<tr><th>User</th><td>%s</td></tr>`, escape(group.User))
-		fmt.Fprintf(w, `<tr><th>Path</th><td>%s</td></tr>`, escape(group.Path))
-		fmt.Fprint(w, `</table>`)
-		fmt.Fprintf(w, `<h3>Stack Trace</h3><pre class="stack-trace">%s</pre>`, escape(group.Detail))
-		fmt.Fprint(w, `</div>`)
+// serveErrorDetailPage shows one error of the errors table. An error dropped
+// from the log since the table was rendered is no longer found.
+func (h *MonitoringHandler) serveErrorDetailPage(w http.ResponseWriter, errorID string) {
+	id, err := strconv.ParseUint(errorID, 10, 64)
+	if err != nil {
+		http.Error(w, "error not found", http.StatusNotFound)
+		return
 	}
+	groups, _ := h.poolServer.GetErrors()
+	for _, group := range groups {
+		if group.ID == id {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			h.writePageHeader(w, "Error Detail")
+			renderErrorDetail(w, group)
+			fmt.Fprint(w, `</body></html>`)
+			return
+		}
+	}
+	http.Error(w, "error not found", http.StatusNotFound)
+}
+
+func renderErrorDetail(w io.Writer, group ErrorGroup) {
+	escape := html.EscapeString
+	fmt.Fprint(w, `<div class="detail-header"><div><a class="back-link" href="/monitor">&larr; Back</a><h1>Error</h1></div></div>`)
+	fmt.Fprint(w, `<table>`)
+	fmt.Fprintf(w, `<tr><th>Operation</th><td>%s</td></tr>`, escape(group.Operation))
+	fmt.Fprintf(w, `<tr><th>Message</th><td>%s</td></tr>`, escape(group.Message))
+	fmt.Fprintf(w, `<tr><th>Count</th><td>%d</td></tr>`, group.Count)
+	fmt.Fprintf(w, `<tr><th>First Seen</th><td>%s</td></tr>`, group.FirstSeen.Format("2006-01-02 15:04:05.000 MST"))
+	fmt.Fprintf(w, `<tr><th>Last Seen</th><td>%s</td></tr>`, group.LastSeen.Format("2006-01-02 15:04:05.000 MST"))
+	fmt.Fprintf(w, `<tr><th>Users</th><td>%s</td></tr>`, escape(formatErrorGroupUsers(group)))
+	fmt.Fprint(w, `</table>`)
+	fmt.Fprint(w, `<h2>Latest Occurrence</h2><table>`)
+	fmt.Fprintf(w, `<tr><th>Session</th><td>%s</td></tr>`, escape(group.SessionID))
+	fmt.Fprintf(w, `<tr><th>User</th><td>%s</td></tr>`, escape(group.User))
+	fmt.Fprintf(w, `<tr><th>Path</th><td>%s</td></tr>`, escape(group.Path))
+	fmt.Fprint(w, `</table>`)
+	fmt.Fprintf(w, `<h2>Stack Trace</h2><pre class="stack-trace">%s</pre>`, escape(group.Detail))
 }
 
 // renderWarningRow renders a warning as a row of a usage table, the message

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -185,25 +186,57 @@ func TestMonitoringListsErrorsWithTheirStackTrace(t *testing.T) {
 	}
 
 	handler := NewMonitoringHandler(server, commons.NewDefaultConfig())
-	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest("GET", "/monitor", nil))
-	body := recorder.Body.String()
+	get := func(path string) (int, string) {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest("GET", path, nil))
+		return recorder.Code, recorder.Body.String()
+	}
 
+	_, body := get("/monitor")
 	for _, expected := range []string{
 		"<h2>Errors</h2>",
 		"Total: 2 since start (1 distinct errors shown)",
 		"<td>2</td>",
-		`onclick="showDetail('error-1')"`,
-		`id="detail-error-1"`,
-		`<pre class="stack-trace">failed &lt;b&gt;` + "\n(1) attached stack trace</pre>",
+		`onclick="location.href='/monitor/error/1'"`,
 		"/tempZone/&lt;script&gt;",
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("monitoring page does not contain %q", expected)
 		}
 	}
+	// The stack traces live on the error pages, not hidden in the main page.
+	for _, unexpected := range []string{`<pre class="stack-trace">`, "modal-overlay", "showDetail"} {
+		if strings.Contains(body, unexpected) {
+			t.Fatalf("monitoring page still contains %q", unexpected)
+		}
+	}
 	if strings.Contains(body, "<script>\"") || strings.Contains(body, "failed <b>") {
 		t.Fatal("error content was not escaped")
+	}
+
+	code, detail := get("/monitor/error/1")
+	if code != http.StatusOK {
+		t.Fatalf("GET /monitor/error/1 returned %d: %s", code, detail)
+	}
+	for _, expected := range []string{
+		`<a class="back-link" href="/monitor">`,
+		"<tr><th>Count</th><td>2</td></tr>",
+		"<tr><th>Session</th><td>session-1</td></tr>",
+		"<tr><th>Path</th><td>/tempZone/&lt;script&gt;</td></tr>",
+		`<pre class="stack-trace">failed &lt;b&gt;` + "\n(1) attached stack trace</pre>",
+	} {
+		if !strings.Contains(detail, expected) {
+			t.Fatalf("error page does not contain %q", expected)
+		}
+	}
+	if strings.Contains(detail, "/tempZone/<script>") || strings.Contains(detail, "failed <b>") {
+		t.Fatal("error page content was not escaped")
+	}
+
+	for _, missing := range []string{"/monitor/error/2", "/monitor/error/abc", "/monitor/error/"} {
+		if code, _ := get(missing); code != http.StatusNotFound {
+			t.Fatalf("GET %s returned %d, want %d", missing, code, http.StatusNotFound)
+		}
 	}
 }
 

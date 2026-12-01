@@ -1,7 +1,7 @@
 PKG=github.com/cyverse/irodsfs-pool
 IMAGE?=cyverse/irodsfs-pool
 DOCKERFILE=kubernetes/Dockerfile
-VERSION=v0.12.16
+VERSION=v0.12.17
 GOOS?=linux
 GOARCH?=$(shell go env GOARCH)
 PLATFORM?=$(GOOS)/$(GOARCH)

@@ -101,8 +101,9 @@ Things to know about it:
   archive. Pack only directories that are not read directly there.
 - The extracted tree occupies staging disk for the whole session and is never
   evicted, so a full staging area makes writes fail rather than silently
-  falling back to slow per-file uploads. It shares `max_staging_data_size` with
-  the staged files, so size that for both.
+  falling back to slow per-file uploads. It shares `max_staging_data_size` and
+  `max_staging_data_size_per_session` with the staged files, so size those for
+  both.
 - A single packed directory may not exceed `max_packed_dir_size`. A write that
   would cross the line fails, which keeps the directory readable; letting it
   grow past the limit would make the next session refuse to mount it.

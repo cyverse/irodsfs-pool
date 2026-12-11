@@ -114,7 +114,7 @@ func TestRESTAPIGetSystemInfo(t *testing.T) {
 	if info.Server.Version.GoVersion == "" || info.Server.Version.Platform == "" {
 		t.Fatalf("version runtime information is missing: %#v", info.Server.Version)
 	}
-	if info.Staging.Path != config.StagingRootPath || info.Staging.MaximumBytes != config.MaxStagingDataSize {
+	if info.Staging.Path != config.StagingRootPath || info.Staging.MaximumBytes != config.MaxStagingDataSize || info.Staging.MaximumBytesPerSession != config.MaxStagingDataSize {
 		t.Fatalf("unexpected staging info: %#v", info.Staging)
 	}
 	if info.IOMetrics.BytesSent != 100 || info.IOMetrics.BytesReceived != 200 || info.IOMetrics.CacheHitRatioPercent != 75 {

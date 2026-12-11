@@ -39,7 +39,9 @@ type PoolServerConfig struct {
 	metadataCacheTTL                      time.Duration
 	stagingRootPath                       string
 	maxStagingDataSize                    int64
+	maxStagingDataSizePerSession          int64
 	maxCacheFileSize                      int64
+	stagingCacheTTL                       time.Duration
 	stagingDataGracePeriod                time.Duration
 	sessionCloseGracePeriod               time.Duration
 	packedDirectories                     *irodsfs_common_packedfs.Config

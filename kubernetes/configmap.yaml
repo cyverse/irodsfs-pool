@@ -31,6 +31,8 @@ data:
 
     staging_data_grace_period: 10s
     max_staging_data_size: 536870912000  # 500GB
+    max_staging_data_size_per_session: 214748364800  # 200GB
+    staging_cache_ttl: 12h
 
     operation_timeout: 5m
 

@@ -85,6 +85,8 @@ The pool client (`client/client.go`) implements `IRODSFSClient` interface and co
 - Background worker syncs dirty files to iRODS with configurable grace period.
 - Provides crash recovery: un-synced files are re-uploaded on server restart.
 - All download paths check staging first: if a file is staged (pending upload), it is served from the local staging copy rather than fetching from iRODS.
+- After its upload, a file up to `max_cache_file_size` stays on staging disk as a read cache for `staging_cache_ttl` from its upload, or until the session ends or the space is needed. Reading it does not extend that time. A cached file written again is not removed until its new upload completes.
+- Two limits bound the staging disk. A session that reaches `max_staging_data_size_per_session` frees its own space: its read cache goes first, least recently used first, then its oldest pending uploads are synced early and removed. When all sessions together reach `max_staging_data_size`, space is taken back the same way from the sessions holding the most data first: read cache in every session before any pending upload is synced early. A local copy is removed only once iRODS has its data, and never while a write handle has it open.
 
 ### Working Copy (ReadWrite)
 
@@ -171,4 +173,7 @@ Key server-side parameters (see `commons/config.go`):
 | `max_sync_connection_per_session` | 10 | Max iRODS connections a session uses at once to upload staged data, out of its I/O connections |
 | `session_timeout` | 10min | Idle session timeout |
 | `staging_data_grace_period` | 10s | Delay before syncing staged writes to iRODS |
+| `max_staging_data_size` | 500GB | Staging disk all sessions may use together |
+| `max_staging_data_size_per_session` | 200GB | Staging disk one session may use (at most `max_staging_data_size`) |
+| `staging_cache_ttl` | 12h | How long an uploaded file stays on staging disk as a read cache (0 = until the space is needed or the session ends) |
 | `management_service_endpoint` | `http://0.0.0.0:12021` | HTTP endpoint for /monitor, /metrics, and /api; `http://` is optional (empty to disable) |

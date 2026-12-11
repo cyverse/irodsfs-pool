@@ -56,13 +56,14 @@ type MemoryCacheInfo struct {
 }
 
 type StagingInfo struct {
-	Path                  string `json:"path"`
-	UsedBytes             int64  `json:"used_bytes"`
-	MaximumBytes          int64  `json:"maximum_bytes"`
-	FileCount             int    `json:"file_count"`
-	DiskTotalBytes        uint64 `json:"disk_total_bytes"`
-	DiskFreeBytes         uint64 `json:"disk_free_bytes"`
-	InsufficientDiskSpace bool   `json:"insufficient_disk_space"`
+	Path                   string `json:"path"`
+	UsedBytes              int64  `json:"used_bytes"`
+	MaximumBytes           int64  `json:"maximum_bytes"`
+	MaximumBytesPerSession int64  `json:"maximum_bytes_per_session"`
+	FileCount              int    `json:"file_count"`
+	DiskTotalBytes         uint64 `json:"disk_total_bytes"`
+	DiskFreeBytes          uint64 `json:"disk_free_bytes"`
+	InsufficientDiskSpace  bool   `json:"insufficient_disk_space"`
 }
 
 type IOMetricsInfo struct {
@@ -277,13 +278,14 @@ func (h *RESTAPIHandler) getStagingInfo() StagingInfo {
 	diskTotal, diskFree := getDiskInfo(stagingPath)
 	maximumBytes := h.config.MaxStagingDataSize
 	return StagingInfo{
-		Path:                  stagingPath,
-		UsedBytes:             usedBytes,
-		MaximumBytes:          maximumBytes,
-		FileCount:             fileCount,
-		DiskTotalBytes:        diskTotal,
-		DiskFreeBytes:         diskFree,
-		InsufficientDiskSpace: isDiskSpaceInsufficient(diskFree, usedBytes, maximumBytes),
+		Path:                   stagingPath,
+		UsedBytes:              usedBytes,
+		MaximumBytes:           maximumBytes,
+		MaximumBytesPerSession: h.config.GetMaxStagingDataSizePerSession(),
+		FileCount:              fileCount,
+		DiskTotalBytes:         diskTotal,
+		DiskFreeBytes:          diskFree,
+		InsufficientDiskSpace:  isDiskSpaceInsufficient(diskFree, usedBytes, maximumBytes),
 	}
 }
 

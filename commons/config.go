@@ -95,7 +95,9 @@ type Config struct {
 	MetadataCacheTTL                      irodsclient_types.Duration                   `yaml:"metadata_cache_ttl,omitempty" json:"metadata_cache_ttl,omitempty"`
 	StagingRootPath                       string                                       `yaml:"staging_root_path,omitempty" json:"staging_root_path,omitempty"`
 	MaxStagingDataSize                    int64                                        `yaml:"max_staging_data_size,omitempty" json:"max_staging_data_size,omitempty"`
+	MaxStagingDataSizePerSession          int64                                        `yaml:"max_staging_data_size_per_session,omitempty" json:"max_staging_data_size_per_session,omitempty"`
 	MaxCacheFileSize                      int64                                        `yaml:"max_cache_file_size,omitempty" json:"max_cache_file_size,omitempty"`
+	StagingCacheTTL                       irodsclient_types.Duration                   `yaml:"staging_cache_ttl,omitempty" json:"staging_cache_ttl,omitempty"`
 	StagingDataGracePeriod                irodsclient_types.Duration                   `yaml:"staging_data_grace_period,omitempty" json:"staging_data_grace_period,omitempty"`
 	SessionCloseGracePeriod               irodsclient_types.Duration                   `yaml:"session_close_grace_period,omitempty" json:"session_close_grace_period,omitempty"`
 	OperationTimeout                      irodsclient_types.Duration                   `yaml:"operation_timeout,omitempty" json:"operation_timeout,omitempty"`
@@ -133,7 +135,9 @@ func NewDefaultConfig() *Config {
 		MetadataCacheTTL:                      irodsclient_types.Duration(MetadataCacheTTLDefault),
 		StagingRootPath:                       filepath.Join(DataRootPathDefault, StagingRootPathDefault),
 		MaxStagingDataSize:                    MaxStagingDataSizeDefault,
+		MaxStagingDataSizePerSession:          MaxStagingDataSizePerSessionDefault,
 		MaxCacheFileSize:                      MaxCacheFileSizeDefault,
+		StagingCacheTTL:                       irodsclient_types.Duration(StagingCacheTTLDefault),
 		StagingDataGracePeriod:                irodsclient_types.Duration(StagingDataGracePeriodDefault),
 		SessionCloseGracePeriod:               irodsclient_types.Duration(SessionCloseGracePeriodDefault),
 		OperationTimeout:                      irodsclient_types.Duration(OperationTimeoutDefault),
@@ -480,6 +484,17 @@ func (config *Config) GetMaxSyncConnectionPerSession() int {
 	return config.MaxSyncConnectionPerSession
 }
 
+// GetMaxStagingDataSizePerSession returns the staging disk one session may
+// use. A session is also held to max_staging_data_size together with every
+// other session, so it never gets more than that, whatever
+// max_staging_data_size_per_session says.
+func (config *Config) GetMaxStagingDataSizePerSession() int64 {
+	if config.MaxStagingDataSizePerSession > config.MaxStagingDataSize {
+		return config.MaxStagingDataSize
+	}
+	return config.MaxStagingDataSizePerSession
+}
+
 // Validate validates configuration
 func (config *Config) Validate() error {
 	_, _, err := ParsePoolServiceEndpoint(config.GetServiceEndpoint())
@@ -520,6 +535,18 @@ func (config *Config) Validate() error {
 
 	if config.MaxSyncConnectionPerSession <= 0 {
 		return errors.New("max_sync_connection_per_session must be positive")
+	}
+
+	if config.MaxStagingDataSize <= 0 {
+		return errors.New("max_staging_data_size must be positive")
+	}
+
+	if config.MaxStagingDataSizePerSession <= 0 {
+		return errors.New("max_staging_data_size_per_session must be positive")
+	}
+
+	if config.StagingCacheTTL < 0 {
+		return errors.New("staging_cache_ttl must be non-negative")
 	}
 
 	if _, err := config.GetRecoveryEncryptionKey(); err != nil {

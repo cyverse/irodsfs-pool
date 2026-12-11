@@ -281,6 +281,7 @@ func (h *MonitoringHandler) renderStagingInfo(w http.ResponseWriter) {
 
 	fmt.Fprint(w, fieldTableStart)
 	fmt.Fprintf(w, `<tr><th>Staging Usage</th><td>%s</td></tr>`, renderUsageBar(totalStagedSize, stagingMax, fmt.Sprintf("%s free, %d files", formatBytes(stagingFree), totalStagedFiles)))
+	fmt.Fprintf(w, `<tr><th>Per-Session Limit</th><td>%s</td></tr>`, formatBytes(h.config.GetMaxStagingDataSizePerSession()))
 	fmt.Fprintf(w, `<tr><th>Disk Usage</th><td>%s</td></tr>`, renderUsageBar(int64(diskTotal)-int64(diskFree), int64(diskTotal), fmt.Sprintf("%s free", formatBytes(int64(diskFree)))))
 	if isDiskSpaceInsufficient(diskFree, totalStagedSize, stagingMax) {
 		renderWarningRow(w, fmt.Sprintf("Insufficient disk space: available %s < remaining staging %s", formatBytes(int64(diskFree)), formatBytes(stagingMax-totalStagedSize)))

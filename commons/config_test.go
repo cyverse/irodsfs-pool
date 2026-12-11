@@ -266,6 +266,56 @@ func TestMaxSyncConnectionPerSessionConfig(t *testing.T) {
 	assert.Equal(t, 4, parsed.GetMaxSyncConnectionPerSession())
 }
 
+func TestMaxStagingDataSizePerSessionConfig(t *testing.T) {
+	config := NewDefaultConfig()
+	assert.Equal(t, MaxStagingDataSizePerSessionDefault, config.MaxStagingDataSizePerSession)
+	assert.Equal(t, int64(200*1024*1024*1024), config.GetMaxStagingDataSizePerSession())
+
+	parsed, err := NewConfigFromYAML(NewDefaultConfig(), []byte("max_staging_data_size: 1000\nmax_staging_data_size_per_session: 400\n"))
+	require.NoError(t, err)
+	assert.Equal(t, int64(1000), parsed.MaxStagingDataSize)
+	assert.Equal(t, int64(400), parsed.GetMaxStagingDataSizePerSession())
+
+	// a session is held to the shared limit as well, so it never gets more
+	parsed, err = NewConfigFromYAML(NewDefaultConfig(), []byte("max_staging_data_size: 1000\n"))
+	require.NoError(t, err)
+	assert.Equal(t, int64(1000), parsed.GetMaxStagingDataSizePerSession())
+}
+
+func TestStagingCacheTTLConfig(t *testing.T) {
+	config := NewDefaultConfig()
+	assert.Equal(t, 12*time.Hour, time.Duration(config.StagingCacheTTL))
+
+	parsed, err := NewConfigFromYAML(NewDefaultConfig(), []byte("staging_cache_ttl: 10m\n"))
+	require.NoError(t, err)
+	assert.Equal(t, 10*time.Minute, time.Duration(parsed.StagingCacheTTL))
+
+	validatable := newValidatableConfig(t)
+	validatable.StagingCacheTTL = 0
+	require.NoError(t, validatable.Validate(), "zero keeps the read cache until it is evicted for space")
+
+	validatable.StagingCacheTTL = -1
+	err = validatable.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "staging_cache_ttl")
+}
+
+func TestValidateRejectsNonPositiveStagingDataSizes(t *testing.T) {
+	config := newValidatableConfig(t)
+	require.NoError(t, config.Validate())
+
+	config.MaxStagingDataSizePerSession = 0
+	err := config.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "max_staging_data_size_per_session")
+
+	config = newValidatableConfig(t)
+	config.MaxStagingDataSize = -1
+	err = config.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "max_staging_data_size must be positive")
+}
+
 func TestValidateRejectsNonPositiveMaxSyncConnectionPerSession(t *testing.T) {
 	config := newValidatableConfig(t)
 	require.NoError(t, config.Validate())

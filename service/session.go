@@ -40,7 +40,7 @@ var errSessionUnavailable = errors.New("session is not available")
 type PoolSessionManager struct {
 	config             *PoolServerConfig
 	cacheManager       *irodsfs_common_cache.MemoryCacheManager
-	sharedStagingQuota *SharedStagingQuota
+	sharedStagingQuota *irodsfs_common_stagingfs.SharedQuota
 	sessions           map[string]*PoolSession // key: account key (hash)
 	connMap            map[string]string       // key: connection id -> session id
 	logger             *log.Entry
@@ -109,7 +109,7 @@ func NewPoolSessionManager(config *PoolServerConfig) (*PoolSessionManager, error
 	manager := &PoolSessionManager{
 		config:             config,
 		cacheManager:       cacheManager,
-		sharedStagingQuota: NewSharedStagingQuota(config.maxStagingDataSize),
+		sharedStagingQuota: irodsfs_common_stagingfs.NewSharedQuota(config.maxStagingDataSize),
 		sessions:           map[string]*PoolSession{},
 		connMap:            map[string]string{},
 		logger:             myLogger,
@@ -357,8 +357,9 @@ func (manager *PoolSessionManager) NewSession(account *api.Account, appName stri
 	buffConfig := &irodsfs_common_irods.IRODSFSClientBufferedConfig{
 		BlockSize:          int(manager.config.dataBlockSize),
 		StagingRootPath:    sessionStagingPath,
-		MaxStagingDataSize: manager.config.maxStagingDataSize,
+		MaxStagingDataSize: manager.config.maxStagingDataSizePerSession,
 		MaxCacheFileSize:   manager.config.maxCacheFileSize,
+		StagingCacheTTL:    manager.config.stagingCacheTTL,
 		SyncInterval:       manager.config.stagingDataGracePeriod / 2,
 		GracePeriod:        manager.config.stagingDataGracePeriod,
 		UsePersistence:     true,

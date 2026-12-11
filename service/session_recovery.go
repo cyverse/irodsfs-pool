@@ -255,8 +255,9 @@ func (manager *PoolSessionManager) doRecoverSession(sessionID string, info *Fail
 	buffConfig := &irodsfs_common_irods.IRODSFSClientBufferedConfig{
 		BlockSize:          int(manager.config.dataBlockSize),
 		StagingRootPath:    sessionStagingPath,
-		MaxStagingDataSize: manager.config.maxStagingDataSize,
+		MaxStagingDataSize: manager.config.maxStagingDataSizePerSession,
 		MaxCacheFileSize:   manager.config.maxCacheFileSize,
+		StagingCacheTTL:    manager.config.stagingCacheTTL,
 		SyncInterval:       manager.config.stagingDataGracePeriod / 2,
 		GracePeriod:        manager.config.stagingDataGracePeriod,
 		UsePersistence:     true,

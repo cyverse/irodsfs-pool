@@ -64,7 +64,9 @@ defaults.
 | `metadata_cache_ttl` | `1m` | Metadata-cache entry lifetime |
 | `staging_root_path` | `/irodsfs_pool/staging` | Local staging directory for writes |
 | `staging_data_grace_period` | `10s` | Delay before syncing staged writes |
-| `max_staging_data_size` | `536870912000` (500 GiB) | Maximum total size of staged data |
+| `max_staging_data_size` | `536870912000` (500 GiB) | Maximum size of staged data across all sessions |
+| `max_staging_data_size_per_session` | `214748364800` (200 GiB) | Maximum size of staged data in one session |
+| `staging_cache_ttl` | `12h` | How long an uploaded file stays on staging disk as a read cache (`0` keeps it until the space is needed or the session ends) |
 | `operation_timeout` | `5m` | Operation timeout |
 | `management_service_endpoint` | `http://0.0.0.0:12021` | HTTP endpoint for `/monitor`, `/metrics`, and `/api`; `http://` is optional (empty to disable) |
 | `log_root_path` | `/var/log/irodsfs-pool` | Directory containing service and per-session logs |

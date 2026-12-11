@@ -20,7 +20,9 @@ const (
 	MetadataCacheTTLDefault                      time.Duration = 1 * time.Minute
 	StagingRootPathDefault                       string        = "staging"
 	MaxStagingDataSizeDefault                    int64         = 500 * 1024 * 1024 * 1024 // 500GB
+	MaxStagingDataSizePerSessionDefault          int64         = 200 * 1024 * 1024 * 1024 // 200GB
 	MaxCacheFileSizeDefault                      int64         = 1 * 1024 * 1024 * 1024   // 1GB
+	StagingCacheTTLDefault                       time.Duration = 12 * time.Hour
 	StagingDataGracePeriodDefault                time.Duration = 10 * time.Second
 	SessionCloseGracePeriodDefault               time.Duration = 30 * time.Second
 	OperationTimeoutDefault                      time.Duration = 5 * time.Minute
